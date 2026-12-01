@@ -1,9 +1,4 @@
 #!/bin/sh
-AMD_MAX=$(cat /sys/class/backlight/amdgpu_bl1/max_brightness)
-AMD_CURR=$(cat /sys/class/backlight/amdgpu_bl1/brightness)
-AMD_NEW=$((AMD_CURR - AMD_MAX*1/100)) 
-[ "$AMD_NEW" -lt 0 ] && AMD_NEW=0
-echo $AMD_NEW | sudo tee /sys/class/backlight/amdgpu_bl1/brightness >/dev/null
-
-DAMBLO_PID=$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid" 2>/dev/null) && \
-kill -38 "$DAMBLO_PID" 2>/dev/null
+# 调低内置屏亮度（Fn 亮度- / Super+F7 调用）
+# 用 $HOME 定位，避免被 source 时 $0 变成 "sh" 导致 dirname 失准
+"${BRIGHTNESS_STEP:-$HOME/.local/bin/brightness/brightness-step}" -10

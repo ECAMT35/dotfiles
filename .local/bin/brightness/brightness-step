@@ -1,0 +1,42 @@
+#!/bin/sh
+# 调整内置屏背光：$1 为步长，如 +10 / -10（设备量程 0-max_brightness）
+#
+# 写入优先走 systemd-logind 的 SetBrightness（活动本地会话即被允许，
+# 不需要 root / sudo），失败时回退到 sudo -n tee 写 sysfs。
+#
+# 用法：brightness-step +10 | brightness-step -10
+
+STEP=${1:--10}
+
+BL=/sys/class/backlight/nvidia_wmi_ec_backlight
+# 换机型 / 换显卡模式时自动退化到第一个可用设备
+[ -r "$BL/max_brightness" ] || BL=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n1)
+
+MAX=$(cat "$BL/max_brightness" 2>/dev/null) || exit 1
+CUR=$(cat "$BL/brightness" 2>/dev/null) || exit 1
+DEV=$(basename "$BL")
+
+NEW=$((CUR + ${STEP}))
+[ "$NEW" -gt "$MAX" ] && NEW=$MAX
+# 不要真的压到 0，黑屏会让人以为卡死了
+[ "$NEW" -lt 1 ] && NEW=1
+
+if ! busctl --system call org.freedesktop.login1 \
+	/org/freedesktop/login1/session/auto \
+	org.freedesktop.login1.Session SetBrightness \
+	ssu backlight "$DEV" "$NEW" >/dev/null 2>&1; then
+	printf '%s\n' "$NEW" | sudo -n tee "$BL/brightness" >/dev/null 2>&1
+fi
+
+# 让 dam 的状态栏重新读取亮度
+DAM_PID=$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid" 2>/dev/null) && \
+	kill -38 "$DAM_PID" 2>/dev/null
+
+# 轻量 OSD：弹一个当前亮度百分比（有通知守护进程时）
+if command -v notify-send >/dev/null 2>&1; then
+	notify-send -a brightness -t 900 \
+		-h string:x-canonical-private-synchronous:brightness \
+		"亮度 $((NEW * 100 / MAX))%" >/dev/null 2>&1 &
+fi
+
+exit 0
