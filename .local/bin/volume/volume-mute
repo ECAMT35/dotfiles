@@ -5,5 +5,6 @@ else
     wpctl set-mute @DEFAULT_SINK@ 1
 fi
 
-[ -f "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid" ] && \
-kill -36 "$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid")" 2>/dev/null
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+[ -f "$RUNTIME_DIR/weir-blocks.pid" ] && \
+kill -36 "$(cat "$RUNTIME_DIR/weir-blocks.pid")" 2>/dev/null

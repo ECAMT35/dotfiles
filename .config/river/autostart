@@ -1,8 +1,9 @@
 #!/bin/sh
 # @author ECAMT
 
-pkill -x dam 2>/dev/null
-${HOME}/.config/dam/init | dam >/dev/null 2>&1 &
+pkill -x weir 2>/dev/null
+pkill -f "weir-blocks\.sh" 2>/dev/null
+${HOME}/.config/weir/weir-blocks.sh | weir >/dev/null 2>&1 &
 
 #wlr-randr --output "$(wlr-randr | head -n1 | cut -d' ' -f1)" --scale 1.5
 kanshi >/dev/null 2>&1 &

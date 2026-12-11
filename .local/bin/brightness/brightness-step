@@ -1,36 +1,72 @@
 #!/bin/sh
-# 调整内置屏背光：$1 为步长，如 +10 / -10（设备量程 0-max_brightness）
+# 调整内置屏背光：$1 为百分比步长，如 +10 / -10（对应 ±10%）
 #
-# 写入优先走 systemd-logind 的 SetBrightness（活动本地会话即被允许，
-# 不需要 root / sudo），失败时回退到 sudo -n tee 写 sysfs。
+# 写入通过 systemd-logind 的 SetBrightness 完成（活动本地会话即被允许，无需 root / sudo）。
 #
 # 用法：brightness-step +10 | brightness-step -10
 
 STEP=${1:--10}
+STEP=${STEP%\%}
+case "${STEP#[+-]}" in
+	""|*[!0-9]*)
+		printf '无效步长: %s\n' "$1" >&2
+		exit 1
+		;;
+esac
 
 BL=/sys/class/backlight/nvidia_wmi_ec_backlight
 # 换机型 / 换显卡模式时自动退化到第一个可用设备
-[ -r "$BL/max_brightness" ] || BL=$(ls -d /sys/class/backlight/* 2>/dev/null | head -n1)
+if [ ! -r "$BL/max_brightness" ] || [ ! -r "$BL/brightness" ]; then
+	BL=""
+	for d in /sys/class/backlight/*; do
+		if [ -r "$d/max_brightness" ] && [ -r "$d/brightness" ]; then
+			BL=$d
+			break
+		fi
+	done
+fi
+[ -n "$BL" ] || exit 1
 
 MAX=$(cat "$BL/max_brightness" 2>/dev/null) || exit 1
 CUR=$(cat "$BL/brightness" 2>/dev/null) || exit 1
-DEV=$(basename "$BL")
+[ "$MAX" -gt 0 ] 2>/dev/null || exit 1
+DEV=${BL##*/}
 
-NEW=$((CUR + ${STEP}))
+ABS_STEP=${STEP#[+-]}
+case "$ABS_STEP" in
+	0?*)
+		while [ "${ABS_STEP#0}" != "$ABS_STEP" ] && [ -n "${ABS_STEP#0}" ]; do
+			ABS_STEP=${ABS_STEP#0}
+		done
+		;;
+esac
+if [ "$ABS_STEP" -eq 0 ]; then
+	DELTA=0
+else
+	DELTA=$(( (MAX * ABS_STEP + 99) / 100 ))
+	[ "$DELTA" -lt 1 ] && DELTA=1
+fi
+
+case "$STEP" in
+	-*) NEW=$((CUR - DELTA)) ;;
+	*)  NEW=$((CUR + DELTA)) ;;
+esac
 [ "$NEW" -gt "$MAX" ] && NEW=$MAX
 # 不要真的压到 0，黑屏会让人以为卡死了
 [ "$NEW" -lt 1 ] && NEW=1
 
-if ! busctl --system call org.freedesktop.login1 \
+busctl --system call org.freedesktop.login1 \
 	/org/freedesktop/login1/session/auto \
 	org.freedesktop.login1.Session SetBrightness \
-	ssu backlight "$DEV" "$NEW" >/dev/null 2>&1; then
-	printf '%s\n' "$NEW" | sudo -n tee "$BL/brightness" >/dev/null 2>&1
-fi
+	ssu backlight "$DEV" "$NEW" >/dev/null 2>&1 || exit 1
 
-# 让 dam 的状态栏重新读取亮度
-DAM_PID=$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid" 2>/dev/null) && \
-	kill -38 "$DAM_PID" 2>/dev/null
+# 让 Weir 状态栏重新读取亮度
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+WEIR_PID=$(cat "$RUNTIME_DIR/weir-blocks.pid" 2>/dev/null)
+[ -n "$WEIR_PID" ] && kill -38 "$WEIR_PID" 2>/dev/null
+# 若使用 dam 以及 damblocks，请取消下方注释：
+# DAM_PID=$(cat "$RUNTIME_DIR/damblocks.pid" 2>/dev/null) && \
+# 	kill -38 "$DAM_PID" 2>/dev/null
 
 # 轻量 OSD：弹一个当前亮度百分比（有通知守护进程时）
 if command -v notify-send >/dev/null 2>&1; then

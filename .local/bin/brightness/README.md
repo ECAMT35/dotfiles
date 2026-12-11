@@ -5,22 +5,21 @@
 ## 用法
 
 ```sh
-brightness-up                  # 提亮一档
-brightness-down                # 调暗一档
-brightness-step +30            # 指定步长，正数提亮、负数调暗
+brightness-up                  # 提亮一档（+10%）
+brightness-down                # 调暗一档（-10%）
+brightness-step +30            # 指定百分比步长，正数提亮、负数调暗（也可写 +30%）
 ```
 
-步长默认 10，改 `brightness-step` 顶部的 `STEP` 即可。
+默认步长为 10（即 10%），改 `brightness-step` 顶部的 `STEP` 即可。
 
 ## 行为
 
 - 背光设备自动探测：优先 `nvidia_wmi_ec_backlight`，不存在时取 `/sys/class/backlight/` 下
-  第一个可用设备，量程读 `max_brightness`。
-- 写入优先走 systemd-logind 的 `SetBrightness`，活动本地会话即可，无需 root；失败时回退到
-  `sudo -n tee` 写 sysfs。
+  第一个可用设备，按 `max_brightness` 换算百分比步长（同时兼容 `100` 与 `65535` 量程）。
+- 写入通过 systemd-logind 的 `SetBrightness` 完成，活动本地会话即可，无需 root / `sudo`。
 - 结果钳在 `1 … max_brightness`，不会调到全黑。
 - 有通知守护进程时（`notify-send`）弹一个当前百分比，作为按键生效的即时反馈。
-- 若 `~/.local/bin` 下的 dam 在运行，会发一次信号让它重新读取亮度。
+- 若 `weir-blocks.sh` 在运行（`$XDG_RUNTIME_DIR/weir-blocks.pid`），会发信号 `38`（`RTMIN+4`）让状态栏立即重新读取亮度。
 
 ## 绑定按键
 
@@ -45,4 +44,4 @@ riverctl map normal Super F8 spawn 'brightness-step +10'
 
 ## 依赖
 
-`busctl`（systemd）。`sudo` 只在回退路径用到，可不配。
+`busctl`（systemd）。

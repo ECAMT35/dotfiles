@@ -1,3 +1,4 @@
 #!/bin/sh
 wpctl set-volume @DEFAULT_SINK@ 2%+
-DAMBLO_PID=$(cat "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/damblocks.pid" 2>/dev/null) && kill -36 "$DAMBLO_PID" 2>/dev/null
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+WEIR_PID=$(cat "$RUNTIME_DIR/weir-blocks.pid" 2>/dev/null) && kill -36 "$WEIR_PID" 2>/dev/null
