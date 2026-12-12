@@ -44,7 +44,7 @@ left = 0
 tags = true
 layout = true
 mode = true
-title = true
+title = false
 status = true
 
 # Layout 原始名称 -> 图标/符号替换（兼容 rivercarro；映射为空 "" 时隐藏）
