@@ -18,6 +18,8 @@ section_padding_x = 10
 # 默认展示的 Tag 标签（1–32 个）；超出数量的高位 Tag 被占用/聚焦/紧急时自动追加
 tag_labels = ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 hide_empty_tags = false
+# 启动初期或当前 Tag 无平铺窗口（合成器未推送 Layout）时的默认占位文本；设为 "" 则隐藏
+default_layout = "><"
 
 # 可选：按 wl_output 名称过滤（exclude_outputs 优先级高于 outputs；CLI --output 优先于此处）
 # outputs = ["DP-1", "eDP-1"]

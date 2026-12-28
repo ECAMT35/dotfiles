@@ -34,13 +34,11 @@ mkfifo -m 600 "$TIMER_FIFO"
 exec {timer_fd}<>"$TIMER_FIFO"
 rm -f "$TIMER_FIFO"
 
-colorize() {
-    local hex="$1"
-    local text="$2"
-    if [[ "$USE_COLOR" == "1" && -n "$text" ]]; then
-        printf '^fg(%s)%s^d' "$hex" "$text"
+colorize() {   # $1=颜色 $2=文本 $3=目标变量名
+    if [[ "$USE_COLOR" == "1" && -n "$2" ]]; then
+        printf -v "$3" '^fg(%s)%s^d' "$1" "$2"
     else
-        printf '%s' "$text"
+        printf -v "$3" '%s' "$2"
     fi
 }
 
@@ -62,7 +60,7 @@ update_bluetooth() {
     local icon="󰂯"
     local level=""
     if ! pgrep -x 'bluetoothd' >/dev/null 2>&1; then
-        bluetooth=$(colorize "#6c7086" "󰂲")
+        colorize "#6c7086" "󰂲" bluetooth
         return
     fi
 
@@ -79,7 +77,7 @@ update_bluetooth() {
         icon="󰂱"
         level="${level}%"
     fi
-    bluetooth=$(colorize "#89b4fa" "${icon}${level}")
+    colorize "#89b4fa" "${icon}${level}" bluetooth
 }
 
 update_battery() {
@@ -117,18 +115,18 @@ update_battery() {
                 *) icon="󰁹" ;;
             esac
             if [[ "$bat_cap" =~ ^[0-9]+$ && "$bat_cap" -le 15 ]]; then
-                battery=$(colorize "#f38ba8" "${icon}${bat_cap}%")
+                colorize "#f38ba8" "${icon}${bat_cap}%" battery
             elif [[ "$bat_cap" =~ ^[0-9]+$ && "$bat_cap" -le 30 ]]; then
-                battery=$(colorize "#f9e2af" "${icon}${bat_cap}%")
+                colorize "#f9e2af" "${icon}${bat_cap}%" battery
             else
-                battery=$(colorize "#a6e3a1" "${icon}${bat_cap}%")
+                colorize "#a6e3a1" "${icon}${bat_cap}%" battery
             fi
             ;;
         "Not charging"|"Full")
-            battery=$(colorize "#a6e3a1" "${bat_cap}%")
+            colorize "#a6e3a1" "${bat_cap}%" battery
             ;;
         "Charging")
-            battery=$(colorize "#94e2d5" "${bat_cap}%")
+            colorize "#94e2d5" "${bat_cap}%" battery
             ;;
         *)
             battery="${bat_cap}%"
@@ -144,7 +142,7 @@ update_volume() {
         return
     fi
     if [[ "$vol_info" == *"[MUTED]"* ]]; then
-        volume=$(colorize "#6c7086" "")
+        colorize "#6c7086" "" volume
         return
     fi
     local _ raw_val pct
@@ -160,7 +158,7 @@ update_microphone() {
     local vol_info icon="" level=""
     vol_info=$(timeout 2 wpctl get-volume @DEFAULT_AUDIO_SOURCE@ < /dev/null 2>/dev/null)
     if [[ -z "$vol_info" ]]; then
-        microphone=$(colorize "#6c7086" "")
+        colorize "#6c7086" "" microphone
         return
     fi
 
@@ -171,7 +169,7 @@ update_microphone() {
     fi
 
     if [[ "$vol_info" == *"[MUTED]"* ]]; then
-        microphone=$(colorize "#6c7086" "${level}")
+        colorize "#6c7086" "${level}" microphone
     else
         microphone="${icon}${level}"
     fi
@@ -216,7 +214,7 @@ update_ethernet() {
         fi
     done
     if [[ "$eth_status" == "up" ]]; then
-        ethernet=$(colorize "#a6e3a1" "󰛳")
+        colorize "#a6e3a1" "󰛳" ethernet
     else
         ethernet=""
     fi
@@ -225,6 +223,7 @@ update_ethernet() {
 update_wifi() {
     local wifi_status="" iface level=""
     for iface in /sys/class/net/w*; do
+        [[ -d "$iface/wireless" || -d "$iface/phy80211" ]] || continue
         if [[ -r "$iface/operstate" ]]; then
             IFS= read -r wifi_status < "$iface/operstate"
             [[ "$wifi_status" == "up" ]] && break
@@ -246,9 +245,9 @@ update_wifi() {
                 fi
             done < /proc/net/wireless
         fi
-        wifi=$(colorize "#89b4fa" "󰖩${level}")
+        colorize "#89b4fa" "󰖩${level}" wifi
     else
-        wifi=$(colorize "#6c7086" "󰖪")
+        colorize "#6c7086" "󰖪" wifi
     fi
 }
 
@@ -266,9 +265,9 @@ update_temperature() {
     fi
     local value=$((raw_temp / 1000))
     if [[ "$value" -ge 75 ]]; then
-        temperature=$(colorize "#f38ba8" "${value}°C")
+        colorize "#f38ba8" "${value}°C" temperature
     elif [[ "$value" -ge 55 ]]; then
-        temperature=$(colorize "#f9e2af" "${value}°C")
+        colorize "#f9e2af" "${value}°C" temperature
     elif [[ "$value" -ge 40 ]]; then
         temperature="${value}°C"
     else
@@ -294,7 +293,7 @@ update_cpu() {
     prev_cpu_idle="$new_idle"
 
     if [[ "$cpu_usage" -ge 80 ]]; then
-        cpu=$(colorize "#f38ba8" "${cpu_usage}%")
+        colorize "#f38ba8" "${cpu_usage}%" cpu
     else
         cpu="${cpu_usage}%"
     fi
@@ -418,18 +417,18 @@ while true; do
     now=$SECONDS
     if ((now >= next_5s)); then
         update_time
+        update_cpu
         if ((now - last_10s >= 10)); then
             last_10s=$now
             update_battery
-            update_bluetooth
             update_ethernet
             update_wifi
             update_temperature
-            update_cpu
             update_memory
         fi
         if ((now - last_60s >= 60)); then
             last_60s=$now
+            update_bluetooth
             update_ttylogin
         fi
         next_5s=$((now + 5))
