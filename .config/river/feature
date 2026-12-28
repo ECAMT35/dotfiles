@@ -64,12 +64,6 @@ riverctl set-repeat 50 300
 # keyboard-layout [-rules rules] [-model model] [-variant variant]  [-options options] layout
 riverctl keyboard-layout us
 
-# Make all views with an app-id that starts with "float" and title "foo" start floating.
-riverctl rule-add -app-id 'float*' -title 'foo' float
-
-# Make all views with app-id "bar" and any title use client-side decorations
-riverctl rule-add -app-id "bar" csd
-
 #################################################################################
 
 # rivertile
@@ -111,8 +105,6 @@ riverctl map normal Super Up    send-layout-cmd rivercarro "main-location top"
 riverctl map normal Super Right send-layout-cmd rivercarro "main-location right"
 riverctl map normal Super Down  send-layout-cmd rivercarro "main-location bottom"
 riverctl map normal Super Left  send-layout-cmd rivercarro "main-location left"
-# And for monocle
-riverctl map normal Super M     send-layout-cmd rivercarro "main-location monocle"
 # Cycle through layout
 riverctl map normal Super W     send-layout-cmd rivercarro "main-location-cycle left,monocle"
 
